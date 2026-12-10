@@ -3,55 +3,633 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Производственный аналитик</title>
+    <title>Производственный аналитик · Winnum</title>
     <style>
-        body { font-family: Arial, sans-serif; max-width: 800px; margin: 50px auto; padding: 0 20px; }
-        textarea { width: 100%; height: 80px; padding: 10px; font-size: 16px; }
-        button { padding: 10px 20px; font-size: 16px; margin-top: 10px; }
-        #response { margin-top: 20px; padding: 15px; background: #f5f5f5; border-radius: 5px; white-space: pre-wrap; }
-        .examples { margin-top: 20px; color: #555; }
-        .example { cursor: pointer; color: #0066cc; text-decoration: underline; }
+        :root {
+            color-scheme: light;
+            --canvas: #e8edf1;
+            --surface: #fff;
+            --soft: #f4f7f8;
+            --text: #1b2c34;
+            --muted: #546973;
+            --line: #d9e3e7;
+            --accent: #006b5c;
+            --accent-quiet: #e4f3ee;
+            --focus: #097f72;
+            --danger: #9d3829;
+            --danger-bg: #fff3ee;
+            font-family: "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; }
+        [hidden] { display: none !important; }
+        body { margin: 0; background: var(--canvas); color: var(--text); }
+        button, textarea { font: inherit; }
+        button { cursor: pointer; }
+        button:disabled { cursor: default; opacity: .55; }
+        button:focus-visible, textarea:focus-visible, summary:focus-visible {
+            outline: 2px solid var(--focus);
+            outline-offset: 3px;
+        }
+
+        .workspace {
+            display: grid;
+            grid-template-columns: 260px minmax(0, 1fr);
+            min-height: 100vh;
+            min-height: 100dvh;
+        }
+        .sidebar { background: #122c36; color: #fff; padding: 26px 16px 20px; }
+        .brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 25px; }
+        .brand-mark {
+            display: grid;
+            place-items: center;
+            flex: 0 0 39px;
+            height: 39px;
+            border-radius: 11px;
+            background: #7ce2bf;
+            color: #10372f;
+            font-size: 20px;
+            font-weight: 750;
+        }
+        .brand strong, .brand span { display: block; }
+        .brand strong { font-size: 15px; line-height: 1.2; }
+        .brand .source { color: #a9c2c8; font-size: 12px; margin-top: 4px; }
+        .examples { padding-top: 18px; border-top: 1px solid #31505a; }
+        .examples h2 { margin: 0 8px 12px; color: #b9ced3; font-size: 13px; font-weight: 650; }
+        .example {
+            display: grid;
+            grid-template-columns: 24px minmax(0, 1fr);
+            gap: 8px;
+            align-items: start;
+            width: 100%;
+            border: 1px solid transparent;
+            border-radius: 9px;
+            margin: 2px 0;
+            padding: 9px 8px;
+            background: transparent;
+            color: #f4faf9;
+            text-align: left;
+        }
+        .example:hover { background: #1d414a; border-color: #32535a; }
+        .example:focus-visible { outline-color: #7ce2bf; }
+        .example-icon { color: #87dec1; text-align: center; font-size: 17px; line-height: 1.3; }
+        .example strong, .example small { display: block; }
+        .example strong { font-size: 14px; font-weight: 600; }
+        .example small { margin-top: 3px; color: #adcad0; font-size: 12px; }
+        .more-examples { margin-top: 12px; }
+        .more-examples summary {
+            padding: 8px;
+            border-radius: 8px;
+            color: #b9ced3;
+            font-size: 13px;
+            cursor: pointer;
+        }
+        .more-examples summary:focus-visible { outline-color: #7ce2bf; }
+
+        .chat {
+            min-width: 0;
+            height: 100vh;
+            height: 100dvh;
+            display: grid;
+            grid-template-rows: auto minmax(0, 1fr) auto;
+            background: var(--soft);
+        }
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 13px clamp(16px, 3.5vw, 44px);
+            background: var(--surface);
+            border-bottom: 1px solid var(--line);
+        }
+        .topbar h1 { margin: 0; font-size: clamp(17px, 2vw, 22px); letter-spacing: -.025em; }
+        .short-title, .short-label { display: none; }
+        .topbar-actions { display: flex; gap: 7px; align-items: center; }
+        .button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            min-height: 40px;
+            padding: 6px 12px;
+            border: 1px solid var(--line);
+            border-radius: 8px;
+            background: var(--surface);
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 650;
+        }
+        .button:hover:not(:disabled) { background: var(--soft); border-color: #9bb4bc; }
+        .mobile-examples { display: none; }
+        .thread {
+            min-height: 0;
+            overflow-y: auto;
+            overscroll-behavior-y: contain;
+            scrollbar-gutter: stable;
+            padding: 32px 18px;
+        }
+        .thread-inner, .composer { width: 100%; max-width: 850px; margin: 0 auto; }
+        .welcome {
+            max-width: 640px;
+            margin: clamp(24px, 9vh, 110px) auto 0;
+            padding: clamp(22px, 4vw, 42px);
+            border-radius: 18px;
+            border: 1px solid var(--line);
+            background: var(--surface);
+            box-shadow: 0 12px 32px #1635420b;
+        }
+        .welcome-icon {
+            display: grid;
+            place-items: center;
+            width: 43px;
+            height: 43px;
+            background: var(--accent-quiet);
+            border-radius: 12px;
+            color: var(--accent);
+            font-size: 24px;
+        }
+        .welcome h2 { margin: 16px 0 7px; font-size: clamp(24px, 4vw, 34px); letter-spacing: -.045em; }
+        .welcome p { margin: 0 0 18px; color: var(--muted); line-height: 1.6; max-width: 49ch; }
+        .starter {
+            width: 100%;
+            justify-content: space-between;
+            gap: 14px;
+            color: var(--accent);
+            text-align: left;
+            padding: 12px 14px;
+            font-size: 14px;
+            line-height: 1.4;
+        }
+        .message { display: flex; flex-direction: column; align-items: flex-start; margin: 0 0 19px; }
+        .message--user { align-items: flex-end; }
+        .message-label { font-size: 12px; font-weight: 700; margin: 0 3px 5px; color: var(--muted); }
+        .bubble {
+            width: fit-content;
+            max-width: 100%;
+            border: 1px solid var(--line);
+            border-radius: 4px 14px 14px;
+            padding: 13px 16px;
+            background: var(--surface);
+        }
+        .message--user .bubble {
+            max-width: 85%;
+            background: var(--accent-quiet);
+            border-color: #c9e4d8;
+            border-radius: 14px 4px 14px 14px;
+        }
+        .message--error .bubble { background: var(--danger-bg); border-color: #efd6cb; color: var(--danger); }
+        .message--pending .message-text { color: var(--muted); }
+        .message-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.58; font-size: 15px; }
+        .answer-actions { margin-top: 10px; display: flex; gap: 8px; flex-wrap: wrap; }
+        .answer-actions .button { min-height: 34px; }
+        .answer-data { max-width: 100%; margin-top: 10px; font-size: 13px; }
+        .answer-data summary { width: fit-content; cursor: pointer; color: var(--accent); font-weight: 650; }
+        .table-scroll { max-width: 100%; overflow-x: auto; margin-top: 8px; }
+        .data-table { border-spacing: 0; font-size: 13px; white-space: nowrap; }
+        .data-table th, .data-table td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+        .data-table th { background: var(--soft); }
+        .table-note { color: var(--muted); margin: 7px 0 0; }
+
+        .composer-zone {
+            padding: 12px 18px max(12px, env(safe-area-inset-bottom));
+            background: var(--soft);
+            border-top: 1px solid var(--line);
+        }
+        .composer-box {
+            padding: 10px 10px 8px;
+            border: 1px solid #bfcfd4;
+            border-radius: 14px;
+            background: var(--surface);
+        }
+        .composer-box:focus-within { border-color: var(--focus); box-shadow: 0 0 0 2px #097f7226; }
+        .composer textarea {
+            display: block;
+            width: 100%;
+            min-height: 52px;
+            max-height: 155px;
+            padding: 7px 8px;
+            border: 0;
+            resize: vertical;
+            background: transparent;
+            color: var(--text);
+            line-height: 1.45;
+            font-size: 16px;
+            outline: none;
+        }
+        .composer textarea::placeholder { color: var(--muted); }
+        .composer-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; }
+        .composer-buttons { display: flex; flex: 0 0 auto; gap: 6px; margin-left: auto; }
+        .button--primary { background: var(--accent); border-color: var(--accent); color: #fff; padding-inline: 15px; }
+        .button--primary:hover:not(:disabled) { background: #005448; border-color: #005448; }
+        .composer-note { color: var(--muted); font-size: 12px; margin: 0 3px 0 8px; overflow-wrap: anywhere; }
+        .visually-hidden {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 1px;
+            height: 1px;
+            padding: 0;
+            overflow: hidden;
+            clip-path: inset(50%);
+            white-space: nowrap;
+        }
+        @media (min-width: 1600px) {
+            .workspace { max-width: 1600px; margin: 0 auto; box-shadow: 0 0 45px #152f3b17; }
+        }
+        @media (max-width: 750px) {
+            .workspace { grid-template-columns: minmax(0, 1fr); }
+            .sidebar { display: none; }
+            .workspace.examples-open .sidebar {
+                display: block;
+                position: fixed;
+                z-index: 2;
+                top: var(--examples-top, 57px);
+                bottom: 0;
+                left: 0;
+                width: min(310px, calc(100vw - 30px));
+                overflow-y: auto;
+                box-shadow: 0 0 0 100vmax #10252c55;
+            }
+            .topbar { position: relative; z-index: 3; padding: 8px 12px; }
+            .mobile-examples { display: inline-flex; }
+            .topbar h1 { font-size: 16px; }
+            .button { min-height: 40px; padding-inline: 10px; }
+            .sidebar .brand { display: none; }
+            .sidebar .examples { border-top: 0; padding-top: 0; }
+            .thread { padding: 20px 11px; scrollbar-gutter: auto; }
+            .welcome { margin-top: 4vh; }
+            .composer-zone { padding-inline: 9px; }
+            .keyboard-hint { display: none; }
+            .bubble { padding-inline: 12px; }
+            .answer-actions .button { min-height: 40px; }
+        }
+        @media (max-width: 480px) {
+            .topbar .full-title, .topbar .full-label { display: none; }
+            .topbar .short-title, .topbar .short-label { display: inline; }
+        }
     </style>
 </head>
 <body>
-    <h1>Производственный аналитик</h1>
-    <p>Задайте вопрос:</p>
-    <textarea id="queryInput" placeholder="Например: КИМ станка 3.6_АРМА-S600 за 15 сентября 2026"></textarea>
-    <button onclick="sendQuery()">Отправить</button>
-    <div id="response"></div>
-    <div class="examples">
-        <p>Примеры запросов:</p>
-        <ul>
-            <li><span class="example" onclick="setExample('КИМ станка 3.6_АРМА-S600 за 15 сентября 2026')">КИМ станка 3.6_АРМА-S600 за 15 сентября 2026</span></li>
-            <li><span class="example" onclick="setExample('Простои в ночную смену 27 декабря')">Простои в ночную смену 27 декабря</span></li>
-            <li><span class="example" onclick="setExample('Работа оператора Комов Александр Викторович')">Работа оператора Комов Александр Викторович</span></li>
-        </ul>
+    <div class="workspace" id="workspace">
+        <aside class="sidebar" id="examplesPanel">
+            <div class="brand">
+                <div class="brand-mark" aria-hidden="true">W</div>
+                <div><strong>Производственная аналитика</strong><span class="source">Данные Winnum</span></div>
+            </div>
+            <nav class="examples" aria-labelledby="examplesTitle">
+                <h2 id="examplesTitle">Быстрые запросы</h2>
+                <button class="example" type="button" data-query="Какой КИМ у станка 3.4 за вчера?">
+                    <span class="example-icon" aria-hidden="true">◫</span>
+                    <span><strong>КИМ станка</strong><small>Загрузка за период</small></span>
+                </button>
+                <button class="example" type="button" data-query="Почему станок 3.4 простаивал во вчерашнюю ночную смену?">
+                    <span class="example-icon" aria-hidden="true">◷</span>
+                    <span><strong>Простои станка</strong><small>Состояния и комментарии</small></span>
+                </button>
+                <button class="example" type="button" data-query="Покажи три вида простоя с наибольшей длительностью за вчера">
+                    <span class="example-icon" aria-hidden="true">≡</span>
+                    <span><strong>Виды простоя</strong><small>Три самых длительных вида</small></span>
+                </button>
+                <button class="example" type="button" data-query="Покажи топ-3 операторов по доле простоя за вчера">
+                    <span class="example-icon" aria-hidden="true">↗</span>
+                    <span><strong>Рейтинг операторов</strong><small>Доли простоя за вчера</small></span>
+                </button>
+                <button class="example" type="button" data-query="У какой бригады был самый высокий КИМ за вчера?">
+                    <span class="example-icon" aria-hidden="true">◇</span>
+                    <span><strong>Лучшая бригада</strong><small>Сравнение по КИМ</small></span>
+                </button>
+                <button class="example" type="button" data-query="Сравни среднюю длительность наладки за прошлую неделю с предыдущей">
+                    <span class="example-icon" aria-hidden="true">⇄</span>
+                    <span><strong>Динамика наладок</strong><small>Сравнение двух недель</small></span>
+                </button>
+                <details class="more-examples">
+                    <summary>Ещё примеры</summary>
+                    <button class="example" type="button" data-query="На каких станках работал Комов Александр Викторович за последние 7 дней?">
+                        <span class="example-icon" aria-hidden="true">◫</span>
+                        <span><strong>Станки оператора</strong><small>Регистрации за семь дней</small></span>
+                    </button>
+                    <button class="example" type="button" data-query="В какие дни работал Комов Александр Викторович за последние 7 дней?">
+                        <span class="example-icon" aria-hidden="true">◷</span>
+                        <span><strong>Дни работы оператора</strong><small>Даты регистраций</small></span>
+                    </button>
+                    <button class="example" type="button" data-query="Сравни дневные и ночные смены станка 3.4 за прошлую неделю">
+                        <span class="example-icon" aria-hidden="true">⇄</span>
+                        <span><strong>Дневные и ночные смены</strong><small>Сравнение по станку</small></span>
+                    </button>
+                </details>
+            </nav>
+        </aside>
+        <main class="chat">
+            <header class="topbar" id="topbar">
+                <h1><span class="full-title">Производственный аналитик</span><span class="short-title">Аналитик Winnum</span></h1>
+                <div class="topbar-actions">
+                    <button class="button mobile-examples" id="toggleExamples" type="button"
+                            aria-controls="examplesPanel" aria-expanded="false">Примеры</button>
+                    <button class="button" id="resetContext" type="button" aria-label="Новый разговор" disabled>
+                        <span aria-hidden="true">＋</span><span class="full-label">Новый разговор</span><span class="short-label">Новый</span>
+                    </button>
+                </div>
+            </header>
+            <div class="thread" id="thread" tabindex="0" aria-label="Область диалога">
+                <div class="thread-inner">
+                    <section class="welcome" id="welcome">
+                        <div class="welcome-icon" aria-hidden="true">▥</div>
+                        <h2>Что посмотрим в Winnum?</h2>
+                        <p>Укажите показатель, станок, оператора или бригаду и период. После ответа можно уточнить: «А за ночную смену?»</p>
+                        <button class="button starter" type="button" data-query="Какой КИМ у станка 3.4 за вчера?">
+                            Какой КИМ у станка 3.4 за вчера? <span aria-hidden="true">↗</span>
+                        </button>
+                    </section>
+                    <div id="messages" role="log" aria-label="Диалог" aria-live="polite" aria-relevant="additions text"></div>
+                </div>
+            </div>
+            <div class="composer-zone">
+                <form class="composer" id="composer">
+                    <div class="composer-box">
+                        <label class="visually-hidden" for="queryInput">Вопрос аналитику</label>
+                        <textarea id="queryInput" rows="2" maxlength="20000" aria-describedby="keyboardHint"
+                                  placeholder="Введите вопрос о производстве…"></textarea>
+                        <div class="composer-actions">
+                            <p class="composer-note keyboard-hint" id="keyboardHint">Enter — отправить, Shift + Enter — новая строка</p>
+                            <div class="composer-buttons">
+                                <button class="button" id="cancelRequest" type="button" hidden>Прервать ожидание</button>
+                                <button class="button button--primary" id="sendButton" type="submit" disabled>Отправить <span aria-hidden="true">↵</span></button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </main>
     </div>
+    <div class="visually-hidden" id="status" role="status"></div>
 
     <script>
-        function setExample(text) {
-            document.getElementById('queryInput').value = text;
+        "use strict";
+
+        const workspace = document.getElementById("workspace");
+        const topbar = document.getElementById("topbar");
+        const toggleExamples = document.getElementById("toggleExamples");
+        const welcome = document.getElementById("welcome");
+        const thread = document.getElementById("thread");
+        const messages = document.getElementById("messages");
+        const composer = document.getElementById("composer");
+        const queryInput = document.getElementById("queryInput");
+        const sendButton = document.getElementById("sendButton");
+        const resetButton = document.getElementById("resetContext");
+        const cancelButton = document.getElementById("cancelRequest");
+        const status = document.getElementById("status");
+        const russianNumber = new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 4 });
+        let conversationTurns = [];
+        let request = null;
+
+        function closeExamples() {
+            workspace.classList.remove("examples-open");
+            toggleExamples.setAttribute("aria-expanded", "false");
         }
 
-        async function sendQuery() {
-            const query = document.getElementById('queryInput').value.trim();
-            if (!query) {
-                alert('Введите запрос');
-                return;
+        function updateControls() {
+            sendButton.disabled = Boolean(request) || !queryInput.value.trim();
+            cancelButton.hidden = !request;
+            resetButton.disabled = !messages.children.length && !queryInput.value;
+        }
+
+        function fillInput(value) {
+            queryInput.value = value;
+            closeExamples();
+            updateControls();
+            queryInput.focus();
+            queryInput.setSelectionRange(value.length, value.length);
+        }
+
+        function atEnd() {
+            return thread.scrollHeight - thread.clientHeight - thread.scrollTop < 70;
+        }
+
+        function scrollToEnd() {
+            thread.scrollTop = thread.scrollHeight;
+        }
+
+        function addMessage(role, text) {
+            welcome.hidden = true;
+            const article = document.createElement("article");
+            article.className = "message message--" + role;
+            const label = document.createElement("p");
+            label.className = "message-label";
+            label.textContent = role === "user" ? "Вы" : "Аналитик";
+            const bubble = document.createElement("div");
+            bubble.className = "bubble";
+            const body = document.createElement("p");
+            body.className = "message-text";
+            body.textContent = text;
+            bubble.append(body);
+            article.append(label, bubble);
+            messages.append(article);
+            return { article, bubble, body };
+        }
+
+        function addAction(bubble, name, handler) {
+            let actions = bubble.querySelector(".answer-actions");
+            if (!actions) {
+                actions = document.createElement("div");
+                actions.className = "answer-actions";
+                bubble.append(actions);
             }
-            document.getElementById('response').innerHTML = '⏳ Обработка...';
+            const button = document.createElement("button");
+            button.className = "button";
+            button.type = "button";
+            button.textContent = name;
+            button.addEventListener("click", () => handler(button));
+            actions.append(button);
+        }
+
+        async function copyAnswer(text, button) {
             try {
-                const response = await fetch('/api/analyze2', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ query: query })
+                if (!navigator.clipboard?.writeText) throw new Error();
+                await navigator.clipboard.writeText(text);
+            } catch {
+                // The app may be served over HTTP on the local network.
+                const field = document.createElement("textarea");
+                field.className = "visually-hidden";
+                field.value = text;
+                document.body.append(field);
+                field.select();
+                let copied = false;
+                try { copied = Boolean(document.execCommand("copy")); }
+                catch { /* Report failure below. */ }
+                field.remove();
+                button.focus();
+                if (!copied) {
+                    status.textContent = "Не удалось скопировать ответ";
+                    button.textContent = "Не удалось скопировать";
+                    return;
+                }
+            }
+            button.textContent = "Скопировано";
+            status.textContent = "Ответ скопирован";
+            setTimeout(() => { button.textContent = "Копировать"; }, 1700);
+        }
+
+        function cellText(value) {
+            if (value === null || value === undefined) return "—";
+            if (typeof value === "number") return russianNumber.format(value);
+            if (typeof value === "boolean") return value ? "Да" : "Нет";
+            return typeof value === "object" ? JSON.stringify(value) : String(value);
+        }
+
+        function addData(bubble, data) {
+            const rows = data?.rows;
+            if (!Array.isArray(rows) || !rows.length) return;
+            const visibleRows = rows.slice(0, 100);
+            if (!visibleRows.every(row => row && typeof row === "object" && !Array.isArray(row))) return;
+            const columns = [...new Set(visibleRows.flatMap(Object.keys))];
+            if (!columns.length) return;
+            const details = document.createElement("details");
+            details.className = "answer-data";
+            const summary = document.createElement("summary");
+            summary.textContent = "Данные расчёта";
+            const scroll = document.createElement("div");
+            scroll.className = "table-scroll";
+            scroll.tabIndex = 0;
+            scroll.setAttribute("aria-label", "Таблица данных расчёта");
+            const table = document.createElement("table");
+            table.className = "data-table";
+            const header = table.createTHead().insertRow();
+            for (const column of columns) {
+                const cell = document.createElement("th");
+                cell.scope = "col";
+                cell.textContent = column;
+                header.append(cell);
+            }
+            const tableBody = table.createTBody();
+            for (const row of visibleRows) {
+                const tableRow = tableBody.insertRow();
+                for (const column of columns) {
+                    tableRow.insertCell().textContent = cellText(Object.hasOwn(row, column) ? row[column] : null);
+                }
+            }
+            scroll.append(table);
+            details.append(summary, scroll);
+            if (rows.length > visibleRows.length) {
+                const note = document.createElement("p");
+                note.className = "table-note";
+                note.textContent = `Показано ${visibleRows.length} из ${rows.length} строк.`;
+                details.append(note);
+            }
+            bubble.append(details);
+        }
+
+        async function sendQuery(query, retry = null) {
+            if (!query || request) return;
+            const controller = new AbortController();
+            request = controller;
+            if (retry) retry.article.remove();
+            else addMessage("user", query);
+            const pending = addMessage("pending", "Обрабатываю запрос…");
+            pending.body.setAttribute("aria-live", "off");
+            const started = Date.now();
+            const timer = setInterval(() => {
+                const seconds = Math.floor((Date.now() - started) / 1000);
+                pending.body.textContent = seconds < 12
+                    ? `Обрабатываю запрос… ${seconds} с`
+                    : `Обрабатываю запрос… ${seconds} с. Анализ по нескольким станкам может занять несколько минут.`;
+            }, 1000);
+            updateControls();
+            scrollToEnd();
+
+            try {
+                const response = await fetch("/api/analyze2", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ query, history: conversationTurns }),
+                    signal: controller.signal
                 });
-                const data = await response.json();
-                document.getElementById('response').innerHTML = data.answer || 'Ответ не получен';
+                const data = await response.json().catch(() => null);
+                if (request !== controller) return;
+                if (!response.ok) {
+                    const detail = typeof data?.detail === "string" ? data.detail : `Запрос завершился с ошибкой (${response.status}).`;
+                    throw new Error(detail);
+                }
+                if (typeof data?.answer !== "string" || !data.answer.trim()) {
+                    throw new Error("Сервер вернул пустой ответ.");
+                }
+                const follow = atEnd();
+                pending.article.remove();
+                const result = addMessage("assistant", data.answer);
+                addData(result.bubble, data.data);
+                addAction(result.bubble, "Копировать", button => copyAnswer(data.answer, button));
+                conversationTurns = [...conversationTurns,
+                    { role: "user", content: query.slice(0, 1800) },
+                    { role: "assistant", content: data.answer.slice(0, 1800) }
+                ].slice(-6);
+                if (follow) scrollToEnd();
             } catch (error) {
-                document.getElementById('response').innerHTML = '⚠️ Ошибка: ' + error.message;
+                if (request !== controller) return;
+                const follow = atEnd();
+                pending.article.remove();
+                let detail = "Не удалось связаться с сервером.";
+                if (controller.signal.aborted) detail = "Ожидание прервано.";
+                else if (!(error instanceof TypeError) && error?.message) detail = error.message;
+                const failure = addMessage("error", detail);
+                addAction(failure.bubble, "Повторить запрос", () => retryQuery(query, failure));
+                if (follow) scrollToEnd();
+            } finally {
+                clearInterval(timer);
+                if (request === controller) {
+                    request = null;
+                    updateControls();
+                }
             }
         }
+
+        function retryQuery(query, failure) {
+            // Keep the transcript order if work has continued since this error.
+            if (failure.article === messages.lastElementChild) sendQuery(query, failure);
+            else fillInput(query);
+        }
+
+        composer.addEventListener("submit", event => {
+            event.preventDefault();
+            const query = queryInput.value.trim();
+            if (!query || request) return;
+            queryInput.value = "";
+            sendQuery(query);
+        });
+        queryInput.addEventListener("input", updateControls);
+        queryInput.addEventListener("keydown", event => {
+            if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+                event.preventDefault();
+                if (!sendButton.disabled) composer.requestSubmit();
+            }
+        });
+        cancelButton.addEventListener("click", () => request?.abort());
+        resetButton.addEventListener("click", () => {
+            if (messages.children.length && !window.confirm("Начать новый разговор? Текущий диалог будет очищен.")) return;
+            request?.abort();
+            request = null;
+            conversationTurns = [];
+            messages.replaceChildren();
+            welcome.hidden = false;
+            fillInput("");
+            scrollToEnd();
+        });
+        toggleExamples.addEventListener("click", () => {
+            const open = workspace.classList.toggle("examples-open");
+            toggleExamples.setAttribute("aria-expanded", String(open));
+            if (open) workspace.style.setProperty("--examples-top", `${topbar.getBoundingClientRect().bottom}px`);
+        });
+        window.addEventListener("resize", closeExamples);
+        thread.addEventListener("click", closeExamples);
+        document.addEventListener("keydown", event => {
+            if (event.key === "Escape" && workspace.classList.contains("examples-open")) {
+                closeExamples();
+                toggleExamples.focus();
+            }
+        });
+        document.querySelectorAll("[data-query]").forEach(button => {
+            button.addEventListener("click", () => fillInput(button.dataset.query));
+        });
     </script>
 </body>
 </html>

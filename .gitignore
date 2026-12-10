@@ -5,16 +5,24 @@ env/
 __pycache__/
 *.py[cod]
 
-# Local credentials (keep sanitized examples)
+# Local credentials and configuration
 .env
 .env.*
 !.env.example
 !.env.sample
 !.env.template
+/ai-providers.json
+/ai-providers.local.json
+/WinnumSetupMonitor.ini
+/WinnumWeeklyDigest.destination
 
 # Logs and test/tool caches
 *.log
 *.log.*
+/logs/
+/tmp/
+/.test_setup_monitor_*
+/.test_weekly_digest_*
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
@@ -39,14 +47,19 @@ Desktop.ini
 ~$*
 
 # Runtime data and generated analytics exports
+/artifacts/
+*.sqlite3
+*.sqlite3-journal
+*.sqlite3-shm
+*.sqlite3-wal
 /data_test.xlsx
 /data_test_processed.csv
 /query_result_*.xlsx
-/all_metrics_*.xlsx
+/.run.lock
+/.schedule_minutes
 
-# Local AI configuration; keep the provider example versioned
-/ai-providers.json
-/ai-providers.local.json
+# Local copies of vendor manuals
+/docs/reference/*.pdf
 
 # Existing local-only implementation
 llm_local.py

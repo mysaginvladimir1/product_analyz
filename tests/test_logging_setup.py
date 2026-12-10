@@ -6,10 +6,12 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import RedirectResponse
 from fastapi.testclient import TestClient
+from chat_api import install_chat_api
 from logging_setup import AccessLogMiddleware, configure_logging, request_id, status_description
 
 
@@ -17,7 +19,7 @@ class LoggingTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.directory = Path(self.temp.name)
-        self.env = patch.dict(os.environ, {"LOG_DIR": self.temp.name, "LOG_MAX_BYTES": "2000", "LOG_BACKUP_COUNT": "2"})
+        self.env = patch.dict(os.environ, {"LOG_DIR": self.temp.name, "LOG_MAX_BYTES": "2000", "LOG_BACKUP_COUNT": "2", "LOG_LEVEL": "INFO"})
         self.env.start()
         self.root_level = logging.getLogger().level
         configure_logging()
@@ -79,6 +81,41 @@ class LoggingTests(unittest.TestCase):
         self.assertEqual(len(ids), 20)
         self.assertTrue((self.directory / 'access.log.1').exists())
         self.assertFalse((self.directory / 'access.log.3').exists())
+
+    def test_chat_logs_question_and_public_response(self):
+        app = FastAPI()
+        answer = 'Строка ответа\nВторая строка'
+        install_chat_api(app, lambda *_: (answer, None))
+        body = {"userGitLabID": 12, "messages": [
+            {"messageUUID": str(uuid4()), "author": "user", "message": "private-history"},
+            {"messageUUID": str(uuid4()), "author": "user", "message": "Вопрос\nУточнение"},
+        ]}
+        with patch.dict(os.environ, {"ANALYST_API_TOKEN": "secret-bearer"}), \
+                TestClient(AccessLogMiddleware(app)) as client:
+            response = client.post('/api/chat', json=body, headers={"Authorization": "Bearer secret-bearer"})
+            answer = 'ОШИБКА: private-upstream-error'
+            failed = client.post('/api/chat', json=body, headers={"Authorization": "Bearer secret-bearer"})
+            rejected = client.post('/api/chat', json=body)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(failed.status_code, 502)
+        self.assertEqual(rejected.status_code, 401)
+        app_log = (self.directory / 'analyst.log').read_text(encoding='utf-8')
+        lines = app_log.splitlines()
+        received, sent = [line for line in lines if response.headers['x-request-id'] in line]
+        self.assertEqual(json.loads(received.split('chat_request ', 1)[1]), {
+            "userGitLabID": 12,
+            "messageUUID": body['messages'][-1]['messageUUID'],
+            "message": body['messages'][-1]['message'],
+            "history_count": 1,
+        })
+        self.assertEqual(json.loads(sent.split('chat_response status=200 ', 1)[1]), response.json())
+        failure, = [line for line in lines if failed.headers['x-request-id'] in line and 'chat_response' in line]
+        self.assertEqual(json.loads(failure.split('chat_response status=502 ', 1)[1]), failed.json())
+        self.assertNotIn(rejected.headers['x-request-id'], app_log)
+        self.assertNotIn('secret-bearer', app_log)
+        self.assertNotIn('private-history', app_log)
+        self.assertNotIn('private-upstream-error', app_log)
 
     def test_unknown_status(self):
         self.assertEqual(status_description(599), 'Нестандартный HTTP-код')

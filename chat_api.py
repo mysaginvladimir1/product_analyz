@@ -1,5 +1,7 @@
 """Stateless API for the trusted orchestrator."""
 import asyncio
+import json
+import logging
 import os
 import secrets
 from typing import Literal
@@ -12,6 +14,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 security = HTTPBearer(auto_error=False)
+logger = logging.getLogger(__name__)
 
 
 def require_token(credentials: HTTPAuthorizationCredentials = Depends(security)):
@@ -39,7 +42,7 @@ class ChatResponse(BaseModel):
     message: Message
 
 
-def install_chat_api(app, state, model, process_query, shift_duration):
+def install_chat_api(app, process_query):
     @app.post("/api/chat", response_model=ChatResponse, dependencies=[Depends(require_token)])
     async def chat(request: ChatRequest):
         if request.messages[-1].author != "user":
@@ -50,20 +53,32 @@ def install_chat_api(app, state, model, process_query, shift_duration):
             raise HTTPException(422, "Duplicate messageUUID in history")
         if sum(len(item.message) for item in request.messages) > 100000:
             raise HTTPException(413, "History is too large")
-        if state["df"].empty:
-            raise HTTPException(503, "Данные не загружены")
         history = [
             {"role": "user" if item.author == "user" else "assistant", "content": item.message}
             for item in request.messages[:-1]
         ]
         last = request.messages[-1]
-        answer, _ = await asyncio.to_thread(
-            process_query, state["df"], last.message, model, shift_duration, history
+        logger.info(
+            "chat_request %s",
+            json.dumps({
+                "userGitLabID": request.userGitLabID,
+                "messageUUID": str(last.messageUUID),
+                "message": last.message,
+                "history_count": len(history),
+            }, ensure_ascii=False),
         )
-        if answer.lower().startswith(("ошибка", "неизвестная метрика")):
-            raise HTTPException(502, "Не удалось обработать запрос аналитики")
-        return ChatResponse(
+        answer, _ = await asyncio.to_thread(process_query, last.message, history)
+        if answer.startswith("ОШИБКА:"):
+            detail = "Не удалось обработать запрос аналитики"
+            logger.warning(
+                "chat_response status=502 %s",
+                json.dumps({"detail": detail}, ensure_ascii=False),
+            )
+            raise HTTPException(502, detail)
+        response = ChatResponse(
             userGitLabID=request.userGitLabID,
             replyToMessageUUID=last.messageUUID,
             message=Message(messageUUID=uuid4(), author="llm", message=answer),
         )
+        logger.info("chat_response status=200 %s", response.model_dump_json())
+        return response

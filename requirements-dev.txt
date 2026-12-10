@@ -1,0 +1,4 @@
+-r requirements.txt
+# Required by the installed Starlette TestClient.
+httpx2
+pyinstaller

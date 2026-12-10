@@ -9,24 +9,43 @@ import requests
 from ai_provider import AIClient
 
 
+PROVIDER_HOSTS = {
+    'gorouter': 'gorouter.example',
+    'vega': 'vega.example',
+    'zveno': 'zveno.example',
+}
+
+
 class ProviderTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.config = Path(self.temp.name) / 'ai.json'
-        self.config.write_text((Path(__file__).parent / 'ai-providers.example.json').read_text(), encoding='utf-8')
+        document = {
+            'active_provider': 'gorouter',
+            'providers': {
+                name: {
+                    'protocol': 'openai_chat',
+                    'url': f'https://{host}/chat/completions',
+                    'model': f'{name}/test',
+                    'api_key_env': f'{name.upper()}_API_KEY',
+                }
+                for name, host in PROVIDER_HOSTS.items()
+            },
+        }
+        self.config.write_text(json.dumps(document), encoding='utf-8')
         env = patch.dict(os.environ, {'AI_CONFIG': str(self.config), 'GOROUTER_API_KEY': 'g-secret', 'VEGA_API_KEY': 'v-secret', 'ZVENO_API_KEY': 'z-secret'}, clear=True)
         env.start()
         self.addCleanup(env.stop)
 
     def test_all_profiles_route_with_own_credentials(self):
-        for provider, host, key in [('gorouter', 'gorouter.ru', 'g-secret'), ('vega', 'api.vega.chat', 'v-secret'), ('zveno', 'api.zveno.ai', 'z-secret')]:
+        for provider, key in [('gorouter', 'g-secret'), ('vega', 'v-secret'), ('zveno', 'z-secret')]:
             os.environ['AI_PROVIDER'] = provider
             response = Mock()
             response.json.return_value = {'choices': [{'message': {'content': 'result'}}]}
             with patch('ai_provider.requests.post', return_value=response) as post:
                 self.assertEqual(AIClient().complete([{'role': 'user', 'content': 'hello'}]), 'result')
-                self.assertIn(host, post.call_args.args[0])
+                self.assertEqual(post.call_args.args[0], f'https://{PROVIDER_HOSTS[provider]}/chat/completions')
                 self.assertEqual(post.call_args.kwargs['headers']['Authorization'], 'Bearer ' + key)
 
     def test_missing_key_and_unknown_profile_fail_closed(self):
